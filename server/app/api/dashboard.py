@@ -5,7 +5,8 @@ from sqlalchemy import select, func, and_
 from pydantic import BaseModel
 from typing import List, Optional
 from app.database.session import get_db
-from app.database.models import Article, Opportunity, OpportunityMatch, Source
+from app.database.models import Article, Opportunity, OpportunityMatch, Source, User
+from app.auth.security import get_current_user
 
 router = APIRouter(prefix="/dashboard")
 
@@ -32,8 +33,11 @@ class DashboardStats(BaseModel):
 
 
 @router.get("/stats", response_model=DashboardStats)
-async def get_dashboard_stats(db: AsyncSession = Depends(get_db)):
-    """Summary metrics and upcoming deadlines for the user's dashboard widgets."""
+async def get_dashboard_stats(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Summary metrics and upcoming deadlines scoped to the active authenticated user."""
     now = datetime.now(timezone.utc)
     cutoff_48h = now - timedelta(days=2)
 
@@ -47,22 +51,51 @@ async def get_dashboard_stats(db: AsyncSession = Depends(get_db)):
     )
     high_relevance_articles = min(total_articles, (await db.execute(high_rel_q)).scalar() or 0)
 
-    # 2. Total opportunities
-    opp_count_q = select(func.count(Opportunity.id))
+    # 2. Total open opportunities
+    opp_count_q = select(func.count(Opportunity.id)).where(Opportunity.status == "open")
     total_opportunities = (await db.execute(opp_count_q)).scalar() or 0
 
-    # 3. Matches
-    matched_q = select(func.count(OpportunityMatch.id)).where(OpportunityMatch.match_status == "MATCHED")
+    # 3. User-scoped Matches (only open/active opportunities)
+    matched_q = (
+        select(func.count(OpportunityMatch.id))
+        .join(Opportunity, OpportunityMatch.opportunity_id == Opportunity.id)
+        .where(
+            and_(
+                OpportunityMatch.user_id == current_user.id,
+                OpportunityMatch.match_status == "MATCHED",
+                Opportunity.status == "open",
+            )
+        )
+    )
     matched_opportunities = (await db.execute(matched_q)).scalar() or 0
 
-    potential_q = select(func.count(OpportunityMatch.id)).where(OpportunityMatch.match_status == "POTENTIALLY_ELIGIBLE")
+    potential_q = (
+        select(func.count(OpportunityMatch.id))
+        .join(Opportunity, OpportunityMatch.opportunity_id == Opportunity.id)
+        .where(
+            and_(
+                OpportunityMatch.user_id == current_user.id,
+                OpportunityMatch.match_status == "POTENTIALLY_ELIGIBLE",
+                Opportunity.status == "open",
+            )
+        )
+    )
     potential_matches = (await db.execute(potential_q)).scalar() or 0
 
     # 4. Active sources
     src_count_q = select(func.count(Source.id)).where(Source.enabled == True)
     active_sources_count = (await db.execute(src_count_q)).scalar() or 0
 
-    # 5. Upcoming deadlines
+    # 5. Upcoming deadlines (count total open deadlines & fetch top 6 nearest)
+    deadline_count_q = select(func.count(Opportunity.id)).where(
+        and_(
+            Opportunity.application_deadline != None,
+            Opportunity.application_deadline >= now,
+            Opportunity.status == "open",
+        )
+    )
+    upcoming_deadlines_count = (await db.execute(deadline_count_q)).scalar() or 0
+
     deadline_q = (
         select(Opportunity)
         .where(
@@ -73,7 +106,7 @@ async def get_dashboard_stats(db: AsyncSession = Depends(get_db)):
             )
         )
         .order_by(Opportunity.application_deadline)
-        .limit(5)
+        .limit(6)
     )
     deadline_rows = (await db.execute(deadline_q)).scalars().all()
 
@@ -96,7 +129,7 @@ async def get_dashboard_stats(db: AsyncSession = Depends(get_db)):
         total_opportunities=total_opportunities,
         matched_opportunities=matched_opportunities,
         potential_matches=potential_matches,
-        upcoming_deadlines_count=len(upcoming_deadlines),
+        upcoming_deadlines_count=upcoming_deadlines_count,
         active_sources_count=active_sources_count,
         upcoming_deadlines=upcoming_deadlines,
     )

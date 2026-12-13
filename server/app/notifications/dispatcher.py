@@ -49,7 +49,7 @@ class NotificationDispatcher:
             days_left = (deadline - now).total_seconds() / 86400.0
             if 0 < days_left <= 14:
                 urgency_tag = "7d" if days_left <= 7 else "14d"
-                idempotency_key = f"deadline-{opp.id}-{urgency_tag}-{now.strftime('%Y-%m')}"
+                idempotency_key = f"deadline-{opp.id}-user-{user_id}-{urgency_tag}-{now.strftime('%Y-%m')}"
 
                 # Check if already notified
                 existing = await db.execute(

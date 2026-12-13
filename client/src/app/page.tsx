@@ -12,6 +12,7 @@ import {
   fetchNotifications,
   syncNewsFeeds,
   fetchCurrentUser,
+  fetchChanceOptimizer,
   DashboardStats,
   Article,
   Opportunity,
@@ -22,6 +23,7 @@ import {
   NotificationListResponse,
   AuthUser,
   AuthResponse,
+  ChanceOptimizerResponse,
 } from "@/services/api";
 import { Sidebar, NavTab } from "@/components/Sidebar";
 import { Header } from "@/components/Header";
@@ -34,6 +36,7 @@ import { SourcesView } from "@/components/SourcesView";
 import { SavedAndApplicationsView } from "@/components/SavedAndApplicationsView";
 import { NotificationsDrawer } from "@/components/NotificationsDrawer";
 import { TechBlogsAndTasksView } from "@/components/TechBlogsAndTasksView";
+import { SecurityAdvisoriesView } from "@/components/SecurityAdvisoriesView";
 import { AuthModal } from "@/components/AuthModal";
 import { AccountDetailsModal } from "@/components/AccountDetailsModal";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
@@ -44,6 +47,7 @@ export default function Home() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [news, setNews] = useState<Article[]>([]);
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
+  const [chanceData, setChanceData] = useState<ChanceOptimizerResponse | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [sources, setSources] = useState<Source[]>([]);
@@ -66,6 +70,7 @@ export default function Home() {
         statsData,
         newsData,
         oppsData,
+        optimizerData,
         profileData,
         sourcesData,
         savedData,
@@ -76,6 +81,7 @@ export default function Home() {
         fetchStats().catch(() => null),
         fetchNews("All", 25, undefined, 2).catch(() => []),
         fetchOpportunities().catch(() => []),
+        fetchChanceOptimizer().catch(() => null),
         fetchProfile().catch(() => null),
         fetchSources().catch(() => []),
         fetchSavedItems().catch(() => []),
@@ -87,6 +93,7 @@ export default function Home() {
       setStats(statsData);
       setNews(newsData);
       setOpportunities(oppsData);
+      setChanceData(optimizerData);
       setProfile(profileData);
       setSources(sourcesData);
       setSavedItems(savedData);
@@ -162,6 +169,10 @@ export default function Home() {
             setAuthModalOpen(true);
           }}
           onOpenAccountModal={() => setAccountModalOpen(true)}
+          news={news}
+          opportunities={opportunities}
+          sources={sources}
+          onNavigate={setCurrentTab}
         />
 
         <main className="flex-1 p-4 sm:p-6 md:p-8 overflow-y-auto pb-24 md:pb-8">
@@ -180,14 +191,23 @@ export default function Home() {
                   stats={stats}
                   news={news}
                   opportunities={opportunities}
-                  onNavigate={(tab) => setCurrentTab(tab as NavTab)}
+                  profile={profile}
+                  authUser={authUser}
+                  chanceData={chanceData}
+                  onNavigate={setCurrentTab}
                 />
               )}
 
               {currentTab === "news" && <NewsView news={news} onRefresh={loadData} />}
 
               {currentTab === "opportunities" && (
-                <OpportunitiesView opportunities={opportunities} onRefresh={loadData} />
+                <OpportunitiesView
+                  opportunities={opportunities}
+                  applications={applications}
+                  chanceData={chanceData}
+                  onRefresh={loadData}
+                  onNavigate={setCurrentTab}
+                />
               )}
 
               {currentTab === "deadlines" && (
@@ -203,6 +223,8 @@ export default function Home() {
               )}
 
               {currentTab === "tasks" && <TechBlogsAndTasksView />}
+
+              {currentTab === "security" && <SecurityAdvisoriesView />}
 
               {currentTab === "profile" && profile && (
                 <ProfileView
@@ -252,8 +274,10 @@ export default function Home() {
       <MobileBottomNav
         activeTab={currentTab}
         onTabChange={setCurrentTab}
+        newsCount={news.length}
         matchesCount={stats?.matched_opportunities}
         deadlinesCount={stats?.upcoming_deadlines_count}
+        savedCount={applications.length + savedItems.length}
       />
     </div>
   );

@@ -14,6 +14,9 @@ import {
   Loader2,
   ExternalLink,
   ShieldAlert,
+  Award,
+  MessageSquare,
+  TrendingUp,
 } from "lucide-react";
 import {
   Opportunity,
@@ -26,7 +29,7 @@ interface ApplicationKitModalProps {
   onClose: () => void;
 }
 
-type TabType = "sop" | "email" | "checklist" | "tips";
+type TabType = "sop" | "email" | "resume" | "interview" | "checklist" | "tips";
 type ToneType = "academic" | "professional" | "startup";
 
 export function ApplicationKitModal({ opportunity, onClose }: ApplicationKitModalProps) {
@@ -87,12 +90,22 @@ ${kit.cold_email_pitch}
 
 ---
 
-## 3. Prerequisite & Document Checklist
+## 3. Tailored Resume Bullets
+${(kit.resume_bullets || []).map((b) => `- ${b}`).join("\n")}
+
+---
+
+## 4. Interview Panel Prep Q&A
+${(kit.interview_qa || []).map((q, i) => `### Q${i + 1}: ${q.question}\n**Strategy:** ${q.strategy}`).join("\n\n")}
+
+---
+
+## 5. Prerequisite & Document Checklist
 ${kit.application_checklist.map((item, idx) => `- [ ] ${item}`).join("\n")}
 
 ---
 
-## 4. Strategic Advice
+## 6. Strategic Advice
 ${kit.strategic_tips.map((tip) => `• ${tip}`).join("\n")}
 `;
 
@@ -121,10 +134,21 @@ ${kit.strategic_tips.map((tip) => `• ${tip}`).join("\n")}
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-[10.5px] uppercase tracking-wider px-2 py-0.5 rounded bg-[#635BDB]/10 text-[#635BDB] font-semibold border border-[#635BDB]/20">
                   [AI_APPLICATION_KIT::GENERATOR]
                 </span>
+                {kit?.win_probability !== undefined && (
+                  <span className="inline-flex items-center gap-1 font-mono text-[10.5px] px-2 py-0.5 rounded bg-[#E8F8F2] text-[#0E5B44] font-bold border border-[#8BDCC0]/60">
+                    <TrendingUp className="w-3 h-3" />
+                    WIN ODDS: {kit.win_probability}%
+                  </span>
+                )}
+                {kit?.readiness_score !== undefined && (
+                  <span className="font-mono text-[10.5px] px-2 py-0.5 rounded bg-amber-50 text-amber-800 font-bold border border-amber-200">
+                    READINESS: {kit.readiness_score}/100
+                  </span>
+                )}
                 <span className="text-xs text-slate-500 font-mono">
                   Target: {opportunity.provider}
                 </span>
@@ -165,7 +189,7 @@ ${kit.strategic_tips.map((tip) => `• ${tip}`).join("\n")}
           </div>
 
           {/* Action Tabs */}
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <button
               onClick={() => setActiveTab("sop")}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition ${
@@ -175,7 +199,7 @@ ${kit.strategic_tips.map((tip) => `• ${tip}`).join("\n")}
               }`}
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>Statement of Purpose</span>
+              <span>SOP</span>
             </button>
             <button
               onClick={() => setActiveTab("email")}
@@ -186,7 +210,29 @@ ${kit.strategic_tips.map((tip) => `• ${tip}`).join("\n")}
               }`}
             >
               <Mail className="w-3.5 h-3.5" />
-              <span>Cold Email Pitch</span>
+              <span>Emails</span>
+            </button>
+            <button
+              onClick={() => setActiveTab("resume")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                activeTab === "resume"
+                  ? "bg-[#635BDB] text-white shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              <Award className="w-3.5 h-3.5" />
+              <span>Resume Bullets</span>
+            </button>
+            <button
+              onClick={() => setActiveTab("interview")}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition ${
+                activeTab === "interview"
+                  ? "bg-[#635BDB] text-white shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>Interview Q&amp;A</span>
             </button>
             <button
               onClick={() => setActiveTab("checklist")}
@@ -208,7 +254,7 @@ ${kit.strategic_tips.map((tip) => `• ${tip}`).join("\n")}
               }`}
             >
               <Lightbulb className="w-3.5 h-3.5" />
-              <span>Strategy Tips</span>
+              <span>Strategy</span>
             </button>
           </div>
         </div>
@@ -312,6 +358,102 @@ ${kit.strategic_tips.map((tip) => `• ${tip}`).join("\n")}
 
                   <div className="p-5 rounded-xl bg-white border border-slate-200 shadow-sm text-sm text-slate-800 font-sans leading-relaxed whitespace-pre-wrap">
                     {kit.cold_email_pitch}
+                  </div>
+
+                  {kit.faculty_endorsement_email && (
+                    <div className="pt-3 space-y-2 border-t border-slate-200">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-mono text-slate-600 font-bold">
+                          Faculty Mentor / Bonafide Endorsement Request
+                        </span>
+                        <button
+                          onClick={() => handleCopy(kit.faculty_endorsement_email!, "faculty")}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 transition shadow-sm"
+                        >
+                          {copiedSection === "faculty" ? (
+                            <>
+                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              <span className="text-emerald-700 font-semibold">Copied!</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3.5 h-3.5 text-slate-500" />
+                              <span>Copy Faculty Request</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                      <div className="p-4 rounded-xl bg-[#EEEDFD]/40 border border-[#635BDB]/20 text-xs text-slate-800 font-sans leading-relaxed whitespace-pre-wrap">
+                        {kit.faculty_endorsement_email}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* TAB: TAILORED RESUME BULLETS */}
+              {activeTab === "resume" && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono text-slate-500">
+                      ATS-Aligned Resume Bullets for {opportunity.provider}
+                    </span>
+                    <button
+                      onClick={() => handleCopy((kit.resume_bullets || []).map((b) => `• ${b}`).join("\n"), "resume")}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 transition shadow-sm"
+                    >
+                      {copiedSection === "resume" ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          <span className="text-emerald-700 font-semibold">Copied!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5 text-slate-500" />
+                          <span>Copy All Bullets</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <div className="space-y-2.5">
+                    {(kit.resume_bullets || []).map((bullet, idx) => (
+                      <div
+                        key={idx}
+                        className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm text-sm text-slate-800 flex items-start gap-3"
+                      >
+                        <span className="font-mono text-xs font-bold text-[#635BDB] bg-[#EEEDFD] px-2 py-0.5 rounded shrink-0 mt-0.5">
+                          0{idx + 1}
+                        </span>
+                        <p className="leading-relaxed">{bullet}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* TAB: INTERVIEW PREP Q&A */}
+              {activeTab === "interview" && (
+                <div className="space-y-3">
+                  <span className="text-xs font-mono text-slate-500 block">
+                    High-Probability Selection Panel Interview Q&amp;A Frameworks
+                  </span>
+                  <div className="space-y-3">
+                    {(kit.interview_qa || []).map((qa, idx) => (
+                      <div
+                        key={idx}
+                        className="p-4 rounded-xl bg-white border border-slate-200 shadow-sm space-y-2"
+                      >
+                        <p className="text-sm font-bold text-slate-900">
+                          Q{idx + 1}: {qa.question}
+                        </p>
+                        <div className="p-3 rounded-lg bg-[#E8F8F2] border border-[#8BDCC0]/60 text-xs text-slate-800 leading-relaxed">
+                          <span className="font-mono font-bold text-[#0E5B44] block mb-0.5">
+                            [WINNING_ANSWER_FRAMEWORK]:
+                          </span>
+                          {qa.strategy}
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}

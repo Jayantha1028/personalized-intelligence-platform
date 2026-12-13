@@ -22,6 +22,8 @@ class UserProfileUpdate(BaseModel):
     age: Optional[int] = 21
     phone: Optional[str] = None
     headline: Optional[str] = None
+    cgpa: Optional[float] = None
+    student_email_verified: Optional[bool] = None
     skills: Optional[List[str]] = ["Python", "FastAPI", "React", "Cloud"]
     preferences: Optional[Dict[str, Any]] = {"notifications": True, "digest_frequency": "daily"}
 
@@ -117,9 +119,23 @@ async def update_profile(
     if "full_name" in update_dict and update_dict["full_name"]:
         current_user.full_name = update_dict.pop("full_name").strip()
 
+    prefs = dict(profile.preferences or {})
+    if "cgpa" in update_dict:
+        cgpa_val = update_dict.pop("cgpa")
+        if cgpa_val is not None:
+            prefs["cgpa"] = round(float(cgpa_val), 2)
+    if "student_email_verified" in update_dict:
+        sev = update_dict.pop("student_email_verified")
+        if sev is not None:
+            prefs["student_email_verified"] = bool(sev)
+
     for field, value in update_dict.items():
-        if hasattr(profile, field):
+        if field == "preferences" and isinstance(value, dict):
+            prefs.update(value)
+        elif hasattr(profile, field):
             setattr(profile, field, value)
+
+    profile.preferences = prefs
 
     await db.commit()
     await db.refresh(profile)

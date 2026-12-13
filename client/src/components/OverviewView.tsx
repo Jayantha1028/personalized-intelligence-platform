@@ -1,7 +1,15 @@
 "use client";
 
 import React from "react";
-import { DashboardStats, Article, Opportunity } from "@/services/api";
+import {
+  DashboardStats,
+  Article,
+  Opportunity,
+  UserProfile,
+  AuthUser,
+  ChanceOptimizerResponse,
+} from "@/services/api";
+import { NavTab } from "@/components/Sidebar";
 import {
   Newspaper,
   Award,
@@ -10,21 +18,46 @@ import {
   ExternalLink,
   ShieldCheck,
   ArrowRight,
-  Sparkles,
   Rocket,
-  Terminal,
+  TrendingUp,
+  Zap,
+  Sparkles,
 } from "lucide-react";
 
 interface OverviewViewProps {
   stats: DashboardStats | null;
   news: Article[];
   opportunities: Opportunity[];
-  onNavigate: (tab: "news" | "opportunities" | "deadlines") => void;
+  profile?: UserProfile | null;
+  authUser?: AuthUser | null;
+  chanceData?: ChanceOptimizerResponse | null;
+  onNavigate: (tab: NavTab) => void;
 }
 
-export function OverviewView({ stats, news, opportunities, onNavigate }: OverviewViewProps) {
+export function OverviewView({
+  stats,
+  news,
+  opportunities,
+  profile,
+  authUser,
+  chanceData,
+  onNavigate,
+}: OverviewViewProps) {
   const topNews = news.slice(0, 5);
   const matchedOpps = opportunities.filter((o) => o.match_status === "MATCHED").slice(0, 3);
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const firstName = (profile?.full_name || authUser?.full_name || "Alex Sharma").split(" ")[0];
+  const degreeLabel = profile?.course_or_degree || "B.Tech CS";
+  const stateLabel = profile?.state || "Karnataka";
+  const yearLabel = profile?.academic_year ? `Year ${profile.academic_year}` : "Student";
+
+  const formatINR = (amount: number) => {
+    if (amount >= 100000) return `₹${(amount / 100000).toFixed(1)}L`;
+    if (amount >= 1000) return `₹${Math.round(amount / 1000)}k`;
+    return `₹${amount}`;
+  };
 
   return (
     <div className="space-y-8">
@@ -32,29 +65,60 @@ export function OverviewView({ stats, news, opportunities, onNavigate }: Overvie
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#635BDB] via-[#5247CC] to-[#4338CA] p-7 text-white shadow-xl shadow-[#635BDB]/20 border border-[#635BDB]/40">
         <div className="absolute right-0 top-0 bottom-0 w-1/3 opacity-10 pointer-events-none bg-[radial-gradient(#FFFFFF_1px,transparent_1px)] [background-size:16px_16px]"></div>
         
-        <div className="relative z-10 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-white text-xs font-mono font-semibold mb-3 border border-white/20">
-            <span className="w-2 h-2 rounded-full bg-[#8BDCC0] animate-pulse"></span>
-            <span>[SYS::DUAL_ENGINE_INTELLIGENCE_ACTIVE]</span>
-          </div>
-          <h2 className="text-2xl font-bold text-white tracking-tight leading-snug">
-            Good morning, Alex. You have {stats?.matched_opportunities || 3} verified high-fit opportunities today.
-          </h2>
-          <p className="text-sm text-white/85 mt-2 leading-relaxed">
-            Your feed is deterministic and calibrated for B.Tech CS (Karnataka, Year 3). All grants, internships, and cloud credits are verified against official gazettes.
-          </p>
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-sm text-white text-xs font-mono font-semibold mb-3 border border-white/20">
+              <span className="w-2 h-2 rounded-full bg-[#8BDCC0] animate-pulse"></span>
+              <span>[SYS::DUAL_ENGINE_INTELLIGENCE_ACTIVE]</span>
+            </div>
+            <h2 className="text-2xl font-bold text-white tracking-tight leading-snug">
+              {greeting}, {firstName}. You have {stats?.matched_opportunities ?? matchedOpps.length} verified high-fit opportunities today.
+            </h2>
+            <p className="text-sm text-white/85 mt-2 leading-relaxed">
+              Your feed is calibrated for {degreeLabel} ({stateLabel}, {yearLabel}). All grants, internships, and cloud credits are verified against official rules.
+            </p>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="font-mono text-[11px] px-2.5 py-1 rounded-md bg-black/20 text-[#8BDCC0] border border-white/10">
-              ~/intel/growth_vector: active
-            </span>
-            <span className="font-mono text-[11px] px-2.5 py-1 rounded-md bg-black/20 text-white/90 border border-white/10">
-              sources: 53 verified
-            </span>
-            <span className="font-mono text-[11px] px-2.5 py-1 rounded-md bg-black/20 text-white/90 border border-white/10">
-              zero_noise: true
-            </span>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <span className="font-mono text-[11px] px-2.5 py-1 rounded-md bg-black/20 text-[#8BDCC0] border border-white/10">
+                ~/intel/avg_win_odds: {chanceData ? `${chanceData.average_win_probability}%` : "high"}
+              </span>
+              <span className="font-mono text-[11px] px-2.5 py-1 rounded-md bg-black/20 text-white/90 border border-white/10">
+                sources: {stats?.active_sources_count || 53} verified
+              </span>
+              <span className="font-mono text-[11px] px-2.5 py-1 rounded-md bg-black/20 text-white/90 border border-white/10">
+                zero_noise: true
+              </span>
+            </div>
           </div>
+
+          {chanceData && (
+            <div className="bg-black/20 backdrop-blur-sm border border-white/15 rounded-2xl p-4 min-w-[240px] space-y-2.5">
+              <div className="flex items-center justify-between text-[11px] font-mono text-[#8BDCC0] font-bold">
+                <span>[UNLOCKED_POOL_ROI]</span>
+                <TrendingUp className="w-4 h-4" />
+              </div>
+              <div className="flex items-baseline gap-2">
+                <span className="text-2xl font-bold font-mono text-white">
+                  {formatINR(chanceData.unlocked_benefit_inr)}
+                </span>
+                <span className="text-xs text-white/75 font-mono">
+                  verified value
+                </span>
+              </div>
+              {chanceData.potential_unlockable_inr > 0 && (
+                <p className="text-[11px] text-white/80 font-mono">
+                  + {formatINR(chanceData.potential_unlockable_inr)} unlockable via quick profile steps
+                </p>
+              )}
+              <button
+                onClick={() => onNavigate("opportunities")}
+                className="w-full py-2 px-3 rounded-xl bg-[#8BDCC0] hover:bg-[#7bc8ad] text-[#0E5B44] font-mono font-bold text-xs transition flex items-center justify-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>[MAXIMIZE_CHANCES]</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -276,6 +340,41 @@ export function OverviewView({ stats, news, opportunities, onNavigate }: Overvie
               ))}
             </div>
           </div>
+
+          {/* Chance Boosters Quick Card */}
+          {chanceData && chanceData.profile_boosters.length > 0 && (
+            <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-[0_2px_12px_rgba(99,91,219,0.03)] space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-[#635BDB]" />
+                  <h4 className="font-bold text-slate-900 text-sm">Boost Your Win Chances</h4>
+                </div>
+                <button
+                  onClick={() => onNavigate("opportunities")}
+                  className="font-mono text-xs text-[#635BDB] hover:underline font-semibold"
+                >
+                  [OPTIMIZER]
+                </button>
+              </div>
+              <div className="space-y-2">
+                {chanceData.profile_boosters.slice(0, 3).map((b) => (
+                  <button
+                    key={b.id}
+                    onClick={() => onNavigate((b.action_tab as NavTab) || "profile")}
+                    className="w-full text-left p-3 rounded-xl bg-[#F8FAFC] hover:bg-[#EEEDFD]/50 border border-slate-200/80 transition flex items-start justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-slate-900 truncate">{b.title}</p>
+                      <p className="text-[11px] text-slate-600 mt-0.5 line-clamp-2">{b.description}</p>
+                    </div>
+                    <span className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded shrink-0 ${b.completed ? "bg-[#E8F8F2] text-[#0E5B44]" : "bg-[#EEEDFD] text-[#635BDB]"}`}>
+                      {b.action_label}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Approaching Deadlines Widget */}
           <div className="bg-white border border-slate-200/90 rounded-2xl p-5 shadow-[0_2px_12px_rgba(99,91,219,0.03)] space-y-4">

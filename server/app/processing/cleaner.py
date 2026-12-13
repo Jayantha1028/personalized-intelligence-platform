@@ -68,7 +68,7 @@ async def extract_clean_article(url: str, fallback_text: str = "") -> str:
     Strips navigation, advertisements, cookie notices, and footers.
     """
     try:
-        async with httpx.AsyncClient(timeout=12.0, follow_redirects=True, headers=DEFAULT_HEADERS) as client:
+        async with httpx.AsyncClient(timeout=5.0, follow_redirects=True, headers=DEFAULT_HEADERS) as client:
             resp = await client.get(url)
             if resp.status_code == 200:
                 html = resp.text
@@ -85,6 +85,6 @@ async def extract_clean_article(url: str, fallback_text: str = "") -> str:
         pass
 
     # If extraction fails, clean and return fallback text (feed description)
-    clean_fallback = re.sub(r"<[^>]+>", " ", fallback_text)
+    clean_fallback = re.sub(r"<[^>]+>", " ", fallback_text or "")
     clean_fallback = re.sub(r"\s+", " ", clean_fallback).strip()
     return clean_fallback

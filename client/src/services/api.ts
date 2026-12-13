@@ -60,8 +60,15 @@ export interface Opportunity {
   status: "open" | "upcoming" | "closed" | "expired";
   match_status: "MATCHED" | "POTENTIALLY_ELIGIBLE" | "NOT_ELIGIBLE" | "UNKNOWN";
   fit_score: number;
+  win_probability?: number;
+  competitiveness?: string;
   reasons: string[];
+  passed_criteria?: string[];
+  failed_criteria?: string[];
   missing_criteria: string[];
+  unlock_actions?: string[];
+  matching_skills?: string[];
+  missing_skills?: string[];
 }
 
 export interface UserProfile {
@@ -246,9 +253,17 @@ export interface Source {
   failure_count: number;
 }
 
+export interface UserProfileUpdatePayload extends Partial<UserProfile> {
+  cgpa?: number;
+  student_email_verified?: boolean;
+}
+
 // API fetch helpers
 export async function fetchStats(): Promise<DashboardStats> {
-  const res = await fetch(`${API_BASE_URL}/dashboard/stats`, { cache: "no-store" });
+  const res = await fetch(`${API_BASE_URL}/dashboard/stats`, {
+    headers: getAuthHeaders(),
+    cache: "no-store",
+  });
   if (!res.ok) throw new Error("Failed to fetch stats");
   return res.json();
 }
@@ -325,8 +340,79 @@ export async function fetchOpportunities(category?: string): Promise<Opportunity
   const url = category && category !== "All"
     ? `${API_BASE_URL}/opportunities?category=${encodeURIComponent(category)}`
     : `${API_BASE_URL}/opportunities`;
-  const res = await fetch(url, { cache: "no-store" });
+  const res = await fetch(url, {
+    headers: getAuthHeaders(),
+    cache: "no-store",
+  });
   if (!res.ok) throw new Error("Failed to fetch opportunities");
+  return res.json();
+}
+
+export interface QuickWinOpportunity {
+  opportunity_id: number;
+  title: string;
+  provider: string;
+  category: string;
+  benefit_summary: string;
+  benefit_amount: number;
+  match_status: string;
+  fit_score: number;
+  win_probability: number;
+  competitiveness: string;
+  days_left: number | null;
+  is_tracked: boolean;
+  official_url: string;
+  top_action: string;
+}
+
+export interface ProfileBooster {
+  id: string;
+  title: string;
+  description: string;
+  completed: boolean;
+  impact_count: number;
+  impact_benefit_inr: number;
+  recommended_skills?: string[];
+  action_tab: string;
+  action_label: string;
+}
+
+export interface HighDemandSkill {
+  skill: string;
+  opportunities_unlocked_or_boosted: number;
+  potential_benefit_inr: number;
+}
+
+export interface ChanceOptimizerResponse {
+  user_id: number;
+  total_open_opportunities: number;
+  matched_count: number;
+  potential_count: number;
+  unlocked_benefit_inr: number;
+  potential_unlockable_inr: number;
+  average_win_probability: number;
+  urgent_untracked_count: number;
+  top_quick_wins: QuickWinOpportunity[];
+  high_demand_skills: HighDemandSkill[];
+  profile_boosters: ProfileBooster[];
+}
+
+export async function fetchChanceOptimizer(): Promise<ChanceOptimizerResponse> {
+  const res = await fetch(`${API_BASE_URL}/opportunities/chance-optimizer`, {
+    headers: getAuthHeaders(),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Failed to fetch chance optimizer");
+  return res.json();
+}
+
+export async function boostProfileSkills(skills: string[]): Promise<any> {
+  const res = await fetch(`${API_BASE_URL}/opportunities/boost-skills`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ skills }),
+  });
+  if (!res.ok) throw new Error("Failed to apply skills boost");
   return res.json();
 }
 
@@ -339,7 +425,7 @@ export async function fetchProfile(): Promise<UserProfile> {
   return res.json();
 }
 
-export async function updateProfile(data: Partial<UserProfile>): Promise<UserProfile> {
+export async function updateProfile(data: UserProfileUpdatePayload): Promise<UserProfile> {
   const res = await fetch(`${API_BASE_URL}/profile`, {
     method: "PUT",
     headers: getAuthHeaders(),
@@ -419,7 +505,10 @@ export async function fetchSources(): Promise<Source[]> {
 
 // Saved Items
 export async function fetchSavedItems(): Promise<SavedItem[]> {
-  const res = await fetch(`${API_BASE_URL}/saved-items`, { cache: "no-store" });
+  const res = await fetch(`${API_BASE_URL}/saved-items`, {
+    headers: getAuthHeaders(),
+    cache: "no-store",
+  });
   if (!res.ok) throw new Error("Failed to fetch saved items");
   return res.json();
 }
@@ -427,7 +516,7 @@ export async function fetchSavedItems(): Promise<SavedItem[]> {
 export async function saveItem(item_type: "article" | "opportunity", item_id: number, notes?: string): Promise<SavedItem> {
   const res = await fetch(`${API_BASE_URL}/saved-items`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders(),
     body: JSON.stringify({ item_type, item_id, notes }),
   });
   if (!res.ok) throw new Error("Failed to save item");
@@ -435,12 +524,18 @@ export async function saveItem(item_type: "article" | "opportunity", item_id: nu
 }
 
 export async function deleteSavedItem(id: number): Promise<void> {
-  await fetch(`${API_BASE_URL}/saved-items/${id}`, { method: "DELETE" });
+  await fetch(`${API_BASE_URL}/saved-items/${id}`, {
+    method: "DELETE",
+    headers: getAuthHeaders(),
+  });
 }
 
 // Application Tracking
 export async function fetchApplications(): Promise<ApplicationItem[]> {
-  const res = await fetch(`${API_BASE_URL}/applications`, { cache: "no-store" });
+  const res = await fetch(`${API_BASE_URL}/applications`, {
+    headers: getAuthHeaders(),
+    cache: "no-store",
+  });
   if (!res.ok) throw new Error("Failed to fetch applications");
   return res.json();
 }
@@ -448,7 +543,7 @@ export async function fetchApplications(): Promise<ApplicationItem[]> {
 export async function trackApplication(opportunity_id: number, status: string = "interested", notes?: string): Promise<ApplicationItem> {
   const res = await fetch(`${API_BASE_URL}/applications`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders(),
     body: JSON.stringify({ opportunity_id, status, notes }),
   });
   if (!res.ok) throw new Error("Failed to track application");
@@ -458,7 +553,7 @@ export async function trackApplication(opportunity_id: number, status: string = 
 export async function updateApplicationStatus(id: number, status: string, notes?: string): Promise<ApplicationItem> {
   const res = await fetch(`${API_BASE_URL}/applications/${id}`, {
     method: "PUT",
-    headers: { "Content-Type": "application/json" },
+    headers: getAuthHeaders(),
     body: JSON.stringify({ status, notes }),
   });
   if (!res.ok) throw new Error("Failed to update application");
@@ -467,23 +562,35 @@ export async function updateApplicationStatus(id: number, status: string, notes?
 
 // Notifications
 export async function fetchNotifications(): Promise<NotificationListResponse> {
-  const res = await fetch(`${API_BASE_URL}/notifications`, { cache: "no-store" });
+  const res = await fetch(`${API_BASE_URL}/notifications`, {
+    headers: getAuthHeaders(),
+    cache: "no-store",
+  });
   if (!res.ok) throw new Error("Failed to fetch notifications");
   return res.json();
 }
 
 export async function dispatchNotifications(): Promise<any> {
-  const res = await fetch(`${API_BASE_URL}/notifications/dispatch`, { method: "POST" });
+  const res = await fetch(`${API_BASE_URL}/notifications/dispatch`, {
+    method: "POST",
+    headers: getAuthHeaders(),
+  });
   if (!res.ok) throw new Error("Failed to dispatch notifications");
   return res.json();
 }
 
 export async function markNotificationRead(id: number): Promise<void> {
-  await fetch(`${API_BASE_URL}/notifications/${id}/read`, { method: "PUT" });
+  await fetch(`${API_BASE_URL}/notifications/${id}/read`, {
+    method: "PUT",
+    headers: getAuthHeaders(),
+  });
 }
 
 export async function markAllNotificationsRead(): Promise<void> {
-  await fetch(`${API_BASE_URL}/notifications/read-all`, { method: "PUT" });
+  await fetch(`${API_BASE_URL}/notifications/read-all`, {
+    method: "PUT",
+    headers: getAuthHeaders(),
+  });
 }
 
 // -------------------------------------------------------------
@@ -615,23 +722,35 @@ export async function fetchAcademicRecords(specialization?: string): Promise<Aca
 export async function syncAcademicRecord(studentId: number): Promise<any> {
   const res = await fetch(`${API_BASE_URL}/academic/sync-profile/${studentId}`, {
     method: "POST",
+    headers: getAuthHeaders(),
   });
   if (!res.ok) throw new Error("Failed to sync academic record");
   return res.json();
 }
 
 // -------------------------------------------------------------
-// AI Application Drafter (SOP, Cold Email, Checklist)
+// AI Application Drafter (SOP, Cold Email, Resume, Interview Prep)
 // -------------------------------------------------------------
+export interface InterviewQAItem {
+  question: string;
+  strategy: string;
+}
+
 export interface ApplicationKitResponse {
   opportunity_id: number;
   opportunity_title: string;
   provider: string;
   applicant_name: string;
   tone: string;
+  win_probability?: number;
+  readiness_score?: number;
+  competitiveness?: string;
   statement_of_purpose: string;
   cold_email_subject: string;
   cold_email_pitch: string;
+  faculty_endorsement_email?: string;
+  resume_bullets?: string[];
+  interview_qa?: InterviewQAItem[];
   application_checklist: string[];
   strategic_tips: string[];
   generated_at: string;

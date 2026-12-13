@@ -6,6 +6,7 @@ from sqlalchemy import select, desc, func, update
 from pydantic import BaseModel, ConfigDict
 from app.database.session import get_db
 from app.database.models import Notification, User, UserProfile
+from app.auth.security import get_current_user
 from app.notifications.dispatcher import NotificationDispatcher
 from app.config import settings
 
@@ -32,12 +33,12 @@ class NotificationListResponse(BaseModel):
 
 
 @router.get("", response_model=NotificationListResponse)
-async def list_notifications(db: AsyncSession = Depends(get_db)):
-    """Retrieve user notifications and unread alert count."""
-    u_stmt = select(User.id).limit(1)
-    user_id = (await db.execute(u_stmt)).scalar()
-    if not user_id:
-        return NotificationListResponse(unread_count=0, items=[])
+async def list_notifications(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Retrieve user notifications and unread alert count for the active user."""
+    user_id = current_user.id
 
     # Unread count
     cnt_stmt = select(func.count(Notification.id)).where(
@@ -62,15 +63,13 @@ async def list_notifications(db: AsyncSession = Depends(get_db)):
 
 
 @router.post("/dispatch")
-async def trigger_notification_scan(db: AsyncSession = Depends(get_db)):
+async def trigger_notification_scan(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Trigger background scan for upcoming deadlines and new high-fit opportunities."""
-    u_stmt = select(User.id).limit(1)
-    user_id = (await db.execute(u_stmt)).scalar()
-    if not user_id:
-        raise HTTPException(status_code=400, detail="User not initialized")
-
     dispatcher = NotificationDispatcher()
-    dispatched = await dispatcher.scan_and_generate_alerts(db, user_id)
+    dispatched = await dispatcher.scan_and_generate_alerts(db, current_user.id)
     return {
         "status": "success",
         "newly_generated_alerts": len(dispatched),
@@ -79,9 +78,16 @@ async def trigger_notification_scan(db: AsyncSession = Depends(get_db)):
 
 
 @router.put("/{notif_id}/read")
-async def mark_as_read(notif_id: int, db: AsyncSession = Depends(get_db)):
+async def mark_as_read(
+    notif_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Mark a single notification as read."""
-    stmt = select(Notification).where(Notification.id == notif_id)
+    stmt = select(Notification).where(
+        Notification.id == notif_id,
+        Notification.user_id == current_user.id,
+    )
     item = (await db.execute(stmt)).scalars().first()
     if not item:
         raise HTTPException(status_code=404, detail="Notification not found")
@@ -92,17 +98,17 @@ async def mark_as_read(notif_id: int, db: AsyncSession = Depends(get_db)):
 
 
 @router.put("/read-all")
-async def mark_all_as_read(db: AsyncSession = Depends(get_db)):
-    """Mark all notifications as read."""
-    u_stmt = select(User.id).limit(1)
-    user_id = (await db.execute(u_stmt)).scalar()
-    if user_id:
-        await db.execute(
-            update(Notification)
-            .where(Notification.user_id == user_id)
-            .values(is_read=True)
-        )
-        await db.commit()
+async def mark_all_as_read(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Mark all notifications as read for the active user."""
+    await db.execute(
+        update(Notification)
+        .where(Notification.user_id == current_user.id)
+        .values(is_read=True)
+    )
+    await db.commit()
     return {"status": "success"}
 
 

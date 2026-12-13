@@ -135,8 +135,12 @@ export function SourcesView({ sources }: SourcesViewProps) {
               <div className="text-[10px] text-white/70 uppercase tracking-wider">Feeds</div>
             </div>
             <div className="bg-black/20 border border-white/15 rounded-xl px-4 py-2.5 text-center backdrop-blur-sm">
-              <div className="text-xl font-bold text-[#8BDCC0]">100%</div>
-              <div className="text-[10px] text-white/70 uppercase tracking-wider">Online</div>
+              <div className="text-xl font-bold text-[#8BDCC0]">
+                {sources.length > 0
+                  ? `${Math.round((sources.filter((s) => s.last_status !== "error").length / sources.length) * 100)}%`
+                  : "100%"}
+              </div>
+              <div className="text-[10px] text-white/70 uppercase tracking-wider">Healthy</div>
             </div>
           </div>
         </div>

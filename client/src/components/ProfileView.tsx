@@ -32,6 +32,8 @@ export function ProfileView({ profile, onProfileUpdated }: ProfileViewProps) {
     academic_year: profile.academic_year || 3,
     annual_income: profile.annual_income || 400000,
     age: profile.age || 21,
+    cgpa: profile.preferences?.cgpa !== undefined ? String(profile.preferences.cgpa) : "",
+    student_email_verified: Boolean(profile.preferences?.student_email_verified),
     skills: profile.skills ? profile.skills.join(", ") : "Python, Cloud, AI/ML",
   });
 
@@ -47,6 +49,8 @@ export function ProfileView({ profile, onProfileUpdated }: ProfileViewProps) {
       academic_year: profile.academic_year || 3,
       annual_income: profile.annual_income || 400000,
       age: profile.age || 21,
+      cgpa: profile.preferences?.cgpa !== undefined ? String(profile.preferences.cgpa) : "",
+      student_email_verified: Boolean(profile.preferences?.student_email_verified),
       skills: profile.skills ? profile.skills.join(", ") : "Python, Cloud, AI/ML",
     });
   }, [profile]);
@@ -84,6 +88,8 @@ export function ProfileView({ profile, onProfileUpdated }: ProfileViewProps) {
         academic_year: Number(formData.academic_year),
         annual_income: Number(formData.annual_income),
         age: Number(formData.age),
+        cgpa: formData.cgpa ? Number(formData.cgpa) : undefined,
+        student_email_verified: formData.student_email_verified,
         skills: skillsArray,
       });
 
@@ -350,6 +356,39 @@ export function ProfileView({ profile, onProfileUpdated }: ProfileViewProps) {
                 onChange={(e) => setFormData({ ...formData, age: Number(e.target.value) })}
                 className="w-full bg-[#F1F4FA] border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#635BDB] focus:bg-white font-mono"
               />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Current CGPA (0 - 10 Scale)
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                max="10"
+                placeholder="e.g. 8.90"
+                value={formData.cgpa}
+                onChange={(e) => setFormData({ ...formData, cgpa: e.target.value })}
+                className="w-full bg-[#F1F4FA] border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-[#635BDB] focus:bg-white font-mono"
+              />
+              <span className="text-[11px] text-slate-500 mt-1 block">
+                Unlocks CGPA-gated fellowships (IISc, PMRF, ISRO, FFE) &amp; boosts win odds.
+              </span>
+            </div>
+
+            <div className="flex items-center pt-5">
+              <label className="flex items-center gap-2.5 cursor-pointer bg-[#F8FAFC] border border-slate-200 rounded-xl px-3.5 py-2.5 w-full">
+                <input
+                  type="checkbox"
+                  checked={formData.student_email_verified}
+                  onChange={(e) => setFormData({ ...formData, student_email_verified: e.target.checked })}
+                  className="rounded border-slate-300 text-[#635BDB] focus:ring-[#635BDB]"
+                />
+                <span className="text-xs font-semibold text-slate-800">
+                  Have active institutional .edu / .ac.in email &amp; student ID ready
+                </span>
+              </label>
             </div>
 
             <div className="sm:col-span-2">

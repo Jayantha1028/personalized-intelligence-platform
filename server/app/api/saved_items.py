@@ -6,6 +6,7 @@ from sqlalchemy import select, desc
 from pydantic import BaseModel, ConfigDict
 from app.database.session import get_db
 from app.database.models import SavedItem, User, Article, Opportunity
+from app.auth.security import get_current_user
 
 router = APIRouter(prefix="/saved-items")
 
@@ -30,9 +31,16 @@ class SavedItemResponse(BaseModel):
 
 
 @router.get("", response_model=List[SavedItemResponse])
-async def list_saved_items(db: AsyncSession = Depends(get_db)):
-    """Retrieve all bookmarked news articles and opportunities."""
-    stmt = select(SavedItem).order_by(desc(SavedItem.created_at))
+async def list_saved_items(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Retrieve all bookmarked news articles and opportunities for the active user."""
+    stmt = (
+        select(SavedItem)
+        .where(SavedItem.user_id == current_user.id)
+        .order_by(desc(SavedItem.created_at))
+    )
     res = await db.execute(stmt)
     items = res.scalars().all()
 
@@ -71,13 +79,13 @@ async def list_saved_items(db: AsyncSession = Depends(get_db)):
 
 
 @router.post("", response_model=SavedItemResponse)
-async def save_item(data: CreateSavedItemRequest, db: AsyncSession = Depends(get_db)):
+async def save_item(
+    data: CreateSavedItemRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Bookmark an article or opportunity for later review."""
-    # Find primary user
-    u_stmt = select(User.id).limit(1)
-    user_id = (await db.execute(u_stmt)).scalar()
-    if not user_id:
-        raise HTTPException(status_code=400, detail="User not initialized")
+    user_id = current_user.id
 
     # Check if already saved
     existing_stmt = select(SavedItem).where(
@@ -114,9 +122,16 @@ async def save_item(data: CreateSavedItemRequest, db: AsyncSession = Depends(get
 
 
 @router.delete("/{saved_id}")
-async def delete_saved_item(saved_id: int, db: AsyncSession = Depends(get_db)):
+async def delete_saved_item(
+    saved_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Remove item from bookmarks."""
-    stmt = select(SavedItem).where(SavedItem.id == saved_id)
+    stmt = select(SavedItem).where(
+        SavedItem.id == saved_id,
+        SavedItem.user_id == current_user.id,
+    )
     item = (await db.execute(stmt)).scalars().first()
     if not item:
         raise HTTPException(status_code=404, detail="Saved item not found")

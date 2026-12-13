@@ -87,7 +87,7 @@ async def register(data: RegisterRequest, db: AsyncSession = Depends(get_db)):
         user_id=user.id,
         country="India",
         state=data.state or "Karnataka",
-        education_level="undergraduate" if user.role == "STUDENT" else "graduate",
+        education_level="undergraduate" if user.role == "STUDENT" else "postgraduate",
         course_or_degree=data.course_or_degree or "B.Tech Computer Science",
         academic_year=3,
         annual_income=400000.0,
@@ -228,7 +228,7 @@ async def demo_login(data: DemoLoginRequest, db: AsyncSession = Depends(get_db))
             user_id=user.id,
             country="India",
             state="Karnataka",
-            education_level="graduate" if role == "RESEARCHER" else "undergraduate",
+            education_level="postgraduate" if role == "RESEARCHER" else "undergraduate",
             course_or_degree=degree,
             academic_year=2 if role == "RESEARCHER" else 3,
             annual_income=300000.0 if role == "RESEARCHER" else 400000.0,
@@ -246,6 +246,12 @@ async def demo_login(data: DemoLoginRequest, db: AsyncSession = Depends(get_db))
         user.role = role
         user.full_name = full_name
         await db.commit()
+
+    # Ensure deterministic opportunity matches exist & are fresh for this persona
+    try:
+        await recalculate_user_matches(db, user.id)
+    except Exception:
+        pass
 
     token = issue_token(user)
 

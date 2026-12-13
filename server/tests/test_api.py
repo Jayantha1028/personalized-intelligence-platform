@@ -87,6 +87,10 @@ async def test_article_feedback_and_feed_tuning():
         assert dislike_resp.status_code == 200
         assert dislike_resp.json()["feedback"] == "dislike"
 
+        # Reset feedback cleanly so repeated test runs do not leave user 1 feed altered
+        reset_resp = await ac.post("/api/news/feedback/reset")
+        assert reset_resp.status_code == 200
+
 
 
 @pytest.mark.asyncio

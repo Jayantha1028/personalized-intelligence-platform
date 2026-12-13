@@ -5,6 +5,7 @@ from typing import Dict, Any, Optional
 from app.database.session import async_session_maker
 from app.ingestion.pipeline import IngestionPipeline
 from app.notifications.dispatcher import NotificationDispatcher
+from app.opportunity_engine.recalculator import recalculate_user_matches
 from app.database.models import User
 from sqlalchemy import select
 
@@ -79,13 +80,14 @@ class AutonomousScheduler:
                 pipeline_res = await pipeline.run_all_sources(db=db, max_items_per_source=3)
                 result["pipeline"] = pipeline_res
 
-                # 2. Scan and dispatch alerts for all active users
+                # 2. Refresh matches & scan and dispatch alerts for all active users
                 dispatcher = NotificationDispatcher()
                 users_res = await db.execute(select(User.id).where(User.is_active == True))
                 user_ids = users_res.scalars().all()
 
                 total_alerts = 0
                 for uid in user_ids:
+                    await recalculate_user_matches(db, uid)
                     alerts = await dispatcher.scan_and_generate_alerts(db, uid)
                     total_alerts += len(alerts)
 

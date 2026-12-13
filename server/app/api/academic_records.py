@@ -15,7 +15,8 @@ from sqlalchemy import select
 import pandas as pd
 
 from app.database.session import get_db
-from app.database.models import UserProfile
+from app.database.models import UserProfile, User
+from app.auth.security import get_current_user
 from app.opportunity_engine.recalculator import recalculate_user_matches
 
 # Ensure collected_microservices is importable
@@ -102,7 +103,8 @@ def get_academic_stats() -> Dict[str, Any]:
 @router.post("/sync-profile/{student_id}")
 async def sync_student_to_user_profile(
     student_id: int,
-    db: AsyncSession = Depends(get_db)
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """
     Sync verified student record into active UserProfile and re-evaluate opportunity matches.
@@ -115,29 +117,38 @@ async def sync_student_to_user_profile(
 
     student = match.iloc[0].to_dict()
 
-    # Fetch user profile
-    stmt = select(UserProfile)
+    # Fetch user profile scoped to current user
+    stmt = select(UserProfile).where(UserProfile.user_id == current_user.id)
     result = await db.execute(stmt)
     profile = result.scalars().first()
 
     if not profile:
-        raise HTTPException(status_code=404, detail="User profile not found. Initialize profile first.")
+        profile = UserProfile(
+            user_id=current_user.id,
+            country="India",
+            state="Karnataka",
+            education_level="undergraduate",
+            skills=["Python", "Cloud", "AI/ML"],
+            preferences={},
+        )
+        db.add(profile)
+        await db.flush()
 
     # Parse academic year from class string (e.g. "B.Tech 3rd Year" -> 3)
     class_str = str(student.get("class", ""))
     year_match = re.search(r'(\d+)', class_str)
-    academic_year = int(year_match.group(1)) if year_match else profile.academic_year
+    academic_year = int(year_match.group(1)) if year_match else (profile.academic_year or 3)
 
     # Update profile fields
     spec = str(student.get("specialization", "Engineering"))
     profile.education_level = "undergraduate"
     profile.course_or_degree = f"B.Tech {spec}"
-    profile.academic_year = academic_year
+    profile.academic_year = int(academic_year)
 
-    # Store verified academic metadata in preferences
+    # Store verified academic metadata in preferences (explicit native types for JSON safety)
     prefs = dict(profile.preferences or {})
-    prefs["verified_student_id"] = student["id"]
-    prefs["verified_student_name"] = student["name"]
+    prefs["verified_student_id"] = int(student["id"])
+    prefs["verified_student_name"] = str(student["name"])
     prefs["cgpa"] = float(student["cgpa"])
     prefs["attendance"] = float(student["attendance"])
     prefs["mentor"] = str(student.get("mentor", ""))
@@ -152,14 +163,15 @@ async def sync_student_to_user_profile(
 
     return {
         "status": "success",
-        "message": f"Successfully linked student record #{student['id']} ({student['name']}) to profile.",
-        "student_record": student,
+        "message": f"Successfully linked student record #{int(student['id'])} ({str(student['name'])}) to profile.",
+        "student_record": {k: (int(v) if k == "id" else (float(v) if k in ("cgpa", "attendance") else str(v))) for k, v in student.items()},
         "updated_profile": {
             "course_or_degree": profile.course_or_degree,
             "academic_year": profile.academic_year,
             "cgpa": prefs["cgpa"],
             "attendance": prefs["attendance"],
-            "verification_status": prefs["academic_verification_status"]
+            "mentor": prefs["mentor"],
+            "verification_status": prefs["academic_verification_status"],
         },
-        "eligibility_recalculation": recalc_result
+        "eligibility_recalculation": recalc_result,
     }

@@ -849,19 +849,27 @@ ARTICLES = [
 ]
 
 def seed_articles():
-    con = sqlite3.connect("platform.db")
+    from pathlib import Path
+    db_path = Path(__file__).resolve().parents[2] / "platform.db"
+    con = sqlite3.connect(str(db_path))
     cur = con.cursor()
 
-    # Clear existing old/incomplete articles or upsert
-    print("Seeding 26 rich intelligence news articles into platform.db...")
-    cur.execute("DELETE FROM articles")
-    
+    print(f"Upserting {len(ARTICLES)} curated intelligence news articles into {db_path.name}...")
+
     insert_sql = """
     INSERT INTO articles (
         source_id, cluster_id, title, canonical_url, author, published_at,
         raw_content, clean_content, summary_bullets, personal_impact,
         practical_actions, topic, quality_score, relevance_score, is_verified, created_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """
+
+    update_sql = """
+    UPDATE articles SET
+        title = ?, author = ?, published_at = ?, raw_content = ?, clean_content = ?,
+        summary_bullets = ?, personal_impact = ?, practical_actions = ?, topic = ?,
+        quality_score = ?, relevance_score = ?, is_verified = ?
+    WHERE canonical_url = ?
     """
 
     now = utc_now()
@@ -873,28 +881,37 @@ def seed_articles():
         raw_content = clean_content
 
         pub_str = pub_time.strftime("%Y-%m-%d %H:%M:%S.%f")
-        cur.execute(insert_sql, (
-            art["source_id"],
-            1,
-            art["title"],
-            art["canonical_url"],
-            art["author"],
-            pub_str,
-            raw_content,
-            clean_content,
-            summary_json,
-            art["personal_impact"],
-            actions_json,
-            art["topic"],
-            art["quality_score"],
-            art["relevance_score"],
-            1 if art["is_verified"] else 0,
-            pub_str
-        ))
+        existing = cur.execute("SELECT id FROM articles WHERE canonical_url = ?", (art["canonical_url"],)).fetchone()
+        if existing:
+            cur.execute(update_sql, (
+                art["title"], art["author"], pub_str, raw_content, clean_content,
+                summary_json, art["personal_impact"], actions_json, art["topic"],
+                art["quality_score"], art["relevance_score"], 1 if art["is_verified"] else 0,
+                art["canonical_url"]
+            ))
+        else:
+            cur.execute(insert_sql, (
+                art["source_id"],
+                1,
+                art["title"],
+                art["canonical_url"],
+                art["author"],
+                pub_str,
+                raw_content,
+                clean_content,
+                summary_json,
+                art["personal_impact"],
+                actions_json,
+                art["topic"],
+                art["quality_score"],
+                art["relevance_score"],
+                1 if art["is_verified"] else 0,
+                pub_str
+            ))
 
     con.commit()
     count = cur.execute("SELECT COUNT(*) FROM articles").fetchone()[0]
-    print(f"Successfully seeded! Total articles in platform.db: {count}")
+    print(f"Successfully upserted! Total articles in platform.db: {count}")
     con.close()
 
 if __name__ == "__main__":

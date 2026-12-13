@@ -12,9 +12,10 @@ import {
   Bookmark,
   CheckSquare,
   Terminal,
+  ShieldAlert,
 } from "lucide-react";
 
-export type NavTab = "overview" | "news" | "opportunities" | "deadlines" | "saved" | "tasks" | "profile" | "sources";
+export type NavTab = "overview" | "news" | "opportunities" | "deadlines" | "saved" | "tasks" | "security" | "profile" | "sources";
 
 interface SidebarProps {
   currentTab: NavTab;
@@ -32,6 +33,7 @@ export function Sidebar({ currentTab, onTabChange, matchedCount = 0, deadlinesCo
     { id: "deadlines", label: "Deadline Tracker", icon: Calendar, badge: deadlinesCount, section: "MANAGEMENT" },
     { id: "saved", label: "Applications & Saved", icon: Bookmark, badge: savedCount },
     { id: "tasks", label: "Tech Blogs & Tasks", icon: CheckSquare },
+    { id: "security", label: "Security & CVE Radar", icon: ShieldAlert },
     { id: "profile", label: "Profile & Eligibility", icon: UserCheck },
     { id: "sources", label: "Source Health", icon: Radio },
   ];

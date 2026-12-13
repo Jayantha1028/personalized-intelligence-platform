@@ -6,6 +6,7 @@ from sqlalchemy import select, desc
 from pydantic import BaseModel, ConfigDict
 from app.database.session import get_db
 from app.database.models import Application, User, Opportunity
+from app.auth.security import get_current_user
 
 router = APIRouter(prefix="/applications")
 
@@ -41,11 +42,15 @@ class ApplicationResponse(BaseModel):
 
 
 @router.get("", response_model=List[ApplicationResponse])
-async def list_applications(db: AsyncSession = Depends(get_db)):
-    """List tracked opportunity applications and claim progress."""
+async def list_applications(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """List tracked opportunity applications and claim progress for the active user."""
     stmt = (
         select(Application, Opportunity)
         .join(Opportunity, Application.opportunity_id == Opportunity.id)
+        .where(Application.user_id == current_user.id)
         .order_by(desc(Application.updated_at))
     )
     rows = (await db.execute(stmt)).all()
@@ -74,13 +79,11 @@ async def list_applications(db: AsyncSession = Depends(get_db)):
 @router.post("", response_model=ApplicationResponse)
 async def track_application(
     data: CreateApplicationRequest,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Start tracking an opportunity application (e.g. In-Progress, Applied, Claimed)."""
-    u_stmt = select(User.id).limit(1)
-    user_id = (await db.execute(u_stmt)).scalar()
-    if not user_id:
-        raise HTTPException(status_code=400, detail="User not initialized")
+    user_id = current_user.id
 
     opp_stmt = select(Opportunity).where(Opportunity.id == data.opportunity_id)
     opp = (await db.execute(opp_stmt)).scalars().first()
@@ -135,13 +138,17 @@ async def track_application(
 async def update_application(
     app_id: int,
     data: UpdateApplicationRequest,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Update tracked status (e.g. marked as Awarded / Claimed)."""
     stmt = (
         select(Application, Opportunity)
         .join(Opportunity, Application.opportunity_id == Opportunity.id)
-        .where(Application.id == app_id)
+        .where(
+            Application.id == app_id,
+            Application.user_id == current_user.id,
+        )
     )
     row = (await db.execute(stmt)).first()
     if not row:
@@ -175,9 +182,16 @@ async def update_application(
 
 
 @router.delete("/{app_id}")
-async def delete_application(app_id: int, db: AsyncSession = Depends(get_db)):
+async def delete_application(
+    app_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     """Stop tracking an application."""
-    stmt = select(Application).where(Application.id == app_id)
+    stmt = select(Application).where(
+        Application.id == app_id,
+        Application.user_id == current_user.id,
+    )
     item = (await db.execute(stmt)).scalars().first()
     if not item:
         raise HTTPException(status_code=404, detail="Application not found")

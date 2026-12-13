@@ -58,7 +58,7 @@ class HybridSummarizer:
         return self._extractive_summarize(title, content)
 
     def _extractive_summarize(self, title: str, content: str) -> SummarizerResult:
-        """Extract top 3 factual sentences based on information density & title overlap."""
+        """Extract top 3 factual sentences based on information density & title overlap, plus tailored action intelligence."""
         # Clean text into sentences
         raw_sentences = re.split(r"(?<=[.!?])\s+", content)
         clean_sentences = []
@@ -67,15 +67,15 @@ class HybridSummarizer:
             # Filter boilerplate sentences
             if (
                 len(s_clean) >= 40
-                and not s_clean.lower().startswith(("cookie", "subscribe", "sign up", "advertisement", "all rights"))
+                and not s_clean.lower().startswith(("cookie", "subscribe", "sign up", "advertisement", "all rights", "read more"))
             ):
                 clean_sentences.append(s_clean)
 
         if not clean_sentences:
             return SummarizerResult(
                 summary_bullets=[title],
-                personal_impact="Updates on technology and policy development.",
-                practical_actions=["Open original article for full context."],
+                personal_impact="Ecosystem signal relevant to your tracked engineering and opportunity domains.",
+                practical_actions=["Review the linked dispatch and evaluate direct applicability to your portfolio."],
                 is_llm_generated=False,
             )
 
@@ -95,15 +95,47 @@ class HybridSummarizer:
         scored_sentences.sort(key=lambda x: x[0], reverse=True)
         top_sentences = [s[1] for s in scored_sentences[:3]]
 
-        # Practical action heuristic
-        practical_actions = [
-            "Check the official documentation or announcement linked above.",
-            "Verify how this impacts existing libraries and tooling in your projects.",
-        ]
+        corpus = f"{title} {content}".lower()
+        if any(k in corpus for k in ["grant", "fund", "seed", "scholarship", "fellowship", "stipend", "kdem", "aicte", "meity"]):
+            personal_impact = "Potential funding or institutional pathway for student founders and technical fellows; early preparation gives an application edge."
+            practical_actions = [
+                "Check eligibility rules in Opportunities Radar and map overlapping technical skills.",
+                "Bookmark this dispatch and prepare a 1-page project summary for upcoming evaluation cycles.",
+            ]
+        elif any(k in corpus for k in ["cve", "vulnerability", "exploit", "security", "breach", "zero-day", "patch"]):
+            personal_impact = "Critical security advisory impacting modern runtime stacks, dependencies, or cloud deployments."
+            practical_actions = [
+                "Audit your project Dockerfiles and lockfiles against affected package versions.",
+                "Highlight remediation awareness in systems/DevSecOps interviews.",
+            ]
+        elif any(k in corpus for k in ["open source", "open-source", "github", "model", "llm", "benchmark", "agent", "weights", "pytorch", "inference"]):
+            personal_impact = "Direct technical leverage: integrating or benchmarking newly released tooling can differentiate your portfolio projects."
+            practical_actions = [
+                "Inspect the release notes / repository benchmark claims and test locally.",
+                "Document reproducible evaluation metrics in your GitHub README for internship applications.",
+            ]
+        elif any(k in corpus for k in ["kubernetes", "aws", "cloud", "azure", "docker", "vercel", "infra", "rust", "postgres"]):
+            personal_impact = "Production infrastructure pattern relevant to cloud architecture roles and hackathon system design."
+            practical_actions = [
+                "Apply this architecture insight using your student cloud credits (GitHub Pack / Azure / AWS).",
+                "Cross-reference implementation trade-offs for system design interview prep.",
+            ]
+        elif any(k in corpus for k in ["karnataka", "bengaluru", "india", "semiconductor", "startup", "venture", "yc"]):
+            personal_impact = "Regional ecosystem and market shift signaling hiring demand, founder grants, and emerging tech hubs in India."
+            practical_actions = [
+                "Track participating companies and research labs for off-cycle internships or outreach.",
+                "Align ongoing capstone/side projects with the highlighted growth sector.",
+            ]
+        else:
+            personal_impact = f"Key ecosystem development around {title[:75]} worth factoring into your skill roadmap."
+            practical_actions = [
+                "Read the primary source notes and save key technical metrics to your dossier.",
+                "Identify whether related certifications or workshops are open for students.",
+            ]
 
         return SummarizerResult(
             summary_bullets=top_sentences,
-            personal_impact=f"Important ecosystem update regarding {title[:60]}...",
+            personal_impact=personal_impact,
             practical_actions=practical_actions,
             is_llm_generated=False,
         )
@@ -111,8 +143,8 @@ class HybridSummarizer:
     async def _call_gemini_api(
         self, title: str, content: str, user_context: str
     ) -> Optional[SummarizerResult]:
-        """Call Gemini 1.5 Flash via REST API with strict JSON schema constraints."""
-        endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={self.api_key}"
+        """Call Gemini Flash via REST API with strict JSON schema constraints."""
+        endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={self.api_key}"
 
         prompt = f"""
 You are an evidence-grounded news intelligence analyst.

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   X,
   User,
@@ -30,6 +30,13 @@ export function AuthModal({
   initialTab = "signin",
 }: AuthModalProps) {
   const [activeTab, setActiveTab] = useState<"signin" | "register">(initialTab);
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(initialTab);
+      setError(null);
+      setSuccessMsg(null);
+    }
+  }, [initialTab, isOpen]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);

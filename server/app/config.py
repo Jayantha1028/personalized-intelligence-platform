@@ -4,8 +4,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import field_validator
 import json
 
-_ROOT_DB = Path(__file__).resolve().parent.parent.parent / "platform.db"
-_DEFAULT_DB_URL = f"sqlite+aiosqlite:///{_ROOT_DB}" if _ROOT_DB.exists() else "sqlite+aiosqlite:///./platform.db"
+_ROOT_DIR = Path(__file__).resolve().parent.parent.parent
+_ROOT_DB = _ROOT_DIR / "platform.db"
+_DEFAULT_DB_URL = f"sqlite+aiosqlite:///{_ROOT_DB}"
+_DEFAULT_SECRET = "antigravity-intelligence-platform-jwt-signing-key-2026-v2"
 
 
 class Settings(BaseSettings):
@@ -13,9 +15,9 @@ class Settings(BaseSettings):
     APP_ENV: str = "development"
     DEBUG: bool = True
     API_V1_STR: str = "/api"
-    SECRET_KEY: str = "temporary-dev-secret-key-replace-in-production-12345"
+    SECRET_KEY: str = _DEFAULT_SECRET
     
-    # Database URL: default to SQLite for instant local dev, switch to postgres+asyncpg in .env
+    # Database URL: anchored to workspace root SQLite for consistency across working dirs
     DATABASE_URL: str = _DEFAULT_DB_URL
     
     # CORS Origins
@@ -37,6 +39,13 @@ class Settings(BaseSettings):
     TELEGRAM_CHAT_ID: str = ""
     EMAIL_NOTIFICATIONS_ENABLED: bool = False
     
+    @field_validator("DATABASE_URL", mode="before")
+    def resolve_sqlite_url(cls, v: str) -> str:
+        if isinstance(v, str) and v.startswith("sqlite+aiosqlite:///./"):
+            rel_path = v.replace("sqlite+aiosqlite:///./", "", 1)
+            return f"sqlite+aiosqlite:///{_ROOT_DIR / rel_path}"
+        return v
+
     @field_validator("CORS_ORIGINS", mode="before")
     def parse_cors_origins(cls, v: Union[str, List[str]]) -> List[str]:
         if isinstance(v, str) and not v.startswith("["):
@@ -49,7 +58,7 @@ class Settings(BaseSettings):
         return v
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=str(_ROOT_DIR / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )

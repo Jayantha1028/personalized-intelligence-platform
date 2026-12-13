@@ -19,7 +19,12 @@ from app.config import settings
 from app.database.session import get_db
 from app.database.models import User, UserProfile
 
-JWT_SECRET = settings.SECRET_KEY or "antigravity-secure-jwt-secret-key-32-chars-min"
+_RAW_SECRET = settings.SECRET_KEY or "antigravity-secure-jwt-secret-key-32-chars-min"
+JWT_SECRET = (
+    _RAW_SECRET
+    if len(_RAW_SECRET.encode("utf-8")) >= 32
+    else hashlib.sha256(_RAW_SECRET.encode("utf-8")).hexdigest()
+)
 JWT_ALGORITHM = "HS256"
 JWT_EXPIRE_MINUTES = 60 * 24  # 24 Hours
 
