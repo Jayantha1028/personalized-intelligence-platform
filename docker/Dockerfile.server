@@ -15,12 +15,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install python dependencies
-COPY server/requirements.txt ./requirements.txt
+COPY src/server/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
 # Copy server code
-COPY server/ /app/server/
+COPY src/server/ /app/server/
 COPY platform.db /app/platform.db
 
 # Create non-root user for production security

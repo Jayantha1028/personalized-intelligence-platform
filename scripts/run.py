@@ -24,9 +24,9 @@ import sys
 import time
 from pathlib import Path
 
-ROOT_DIR = Path(__file__).resolve().parent
-SERVER_DIR = ROOT_DIR / "server"
-CLIENT_DIR = ROOT_DIR / "client"
+ROOT_DIR = Path(__file__).resolve().parent.parent
+SERVER_DIR = ROOT_DIR / "src" / "server"
+CLIENT_DIR = ROOT_DIR / "src" / "client"
 
 # Locate Python in virtualenv or system
 VENV_PYTHON = SERVER_DIR / "venv" / "bin" / "python3"
@@ -114,7 +114,7 @@ def run_server():
     print(f"  Docs: {BOLD}http://127.0.0.1:5000/docs{RESET}\n")
 
     env = os.environ.copy()
-    env["PYTHONPATH"] = "server"
+    env["PYTHONPATH"] = "src/server"
     cmd = [str(VENV_PYTHON), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "5000", "--reload"]
     try:
         subprocess.run(cmd, cwd=str(ROOT_DIR), env=env)
@@ -136,8 +136,8 @@ def run_test():
     print_banner()
     print(f"{CYAN}🧪 Executing Backend Pytest Suite...{RESET}\n")
     env = os.environ.copy()
-    env["PYTHONPATH"] = "server"
-    cmd = [str(VENV_PYTHON), "-m", "pytest", "server/tests", "-v"]
+    env["PYTHONPATH"] = "src/server"
+    cmd = [str(VENV_PYTHON), "-m", "pytest", "src/server/tests", "-v"]
     res = subprocess.run(cmd, cwd=str(ROOT_DIR), env=env)
     sys.exit(res.returncode)
 
@@ -146,9 +146,9 @@ def run_seed():
     print_banner()
     print(f"{CYAN}🌱 Seeding 53+ Verified Sources and Growth News Articles...{RESET}\n")
     env = os.environ.copy()
-    env["PYTHONPATH"] = "server"
-    subprocess.run([str(VENV_PYTHON), "server/scripts/seed_expanded_sources.py"], cwd=str(ROOT_DIR), env=env, check=True)
-    subprocess.run([str(VENV_PYTHON), "server/scripts/seed_expanded_news.py"], cwd=str(ROOT_DIR), env=env, check=True)
+    env["PYTHONPATH"] = "src/server"
+    subprocess.run([str(VENV_PYTHON), "src/server/scripts/seed_expanded_sources.py"], cwd=str(ROOT_DIR), env=env, check=True)
+    subprocess.run([str(VENV_PYTHON), "src/server/scripts/seed_expanded_news.py"], cwd=str(ROOT_DIR), env=env, check=True)
     print(f"\n{GREEN}✔ Database seeding completed successfully!{RESET}")
 
 
@@ -170,7 +170,7 @@ async def main():
 asyncio.run(main())
 """
     env = os.environ.copy()
-    env["PYTHONPATH"] = "server"
+    env["PYTHONPATH"] = "src/server"
     subprocess.run([str(VENV_PYTHON), "-c", sync_script], cwd=str(ROOT_DIR), env=env, check=True)
     print(f"\n{GREEN}✔ Ingestion sync completed.{RESET}")
 
@@ -194,7 +194,7 @@ def run_all():
     print("----------------------------------------------------------------------")
 
     env = os.environ.copy()
-    env["PYTHONPATH"] = "server"
+    env["PYTHONPATH"] = "src/server"
 
     backend_cmd = [str(VENV_PYTHON), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "5000", "--reload"]
     frontend_cmd = ["npm", "run", "dev"]

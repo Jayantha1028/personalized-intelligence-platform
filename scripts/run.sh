@@ -3,16 +3,16 @@
 # Antigravity Personal Intelligence & Opportunities Platform - Unified Runner
 # ==============================================================================
 # Usage:
-#   ./run.sh                  # Run both Server & Client concurrently (Default)
-#   ./run.sh all              # Run both Server & Client concurrently
-#   ./run.sh server           # Run FastAPI Backend only (port 5000)
-#   ./run.sh client           # Run Next.js Frontend only (port 3000)
-#   ./run.sh test             # Run backend test suite (pytest)
-#   ./run.sh seed             # Seed 53+ sources and news articles
-#   ./run.sh sync             # Trigger live feed ingestion pipeline
-#   ./run.sh build            # Build Next.js frontend production bundle
-#   ./run.sh doctor           # Check dependencies, database, and ports health
-#   ./run.sh help             # Show this help menu
+#   ./scripts/run.sh                  # Run both Server & Client concurrently (Default)
+#   ./scripts/run.sh all              # Run both Server & Client concurrently
+#   ./scripts/run.sh server           # Run FastAPI Backend only (port 5000)
+#   ./scripts/run.sh client           # Run Next.js Frontend only (port 3000)
+#   ./scripts/run.sh test             # Run backend test suite (pytest)
+#   ./scripts/run.sh seed             # Seed 53+ sources and news articles
+#   ./scripts/run.sh sync             # Trigger live feed ingestion pipeline
+#   ./scripts/run.sh build            # Build Next.js frontend production bundle
+#   ./scripts/run.sh doctor           # Check dependencies, database, and ports health
+#   ./scripts/run.sh help             # Show this help menu
 # ==============================================================================
 
 set -euo pipefail
@@ -27,12 +27,12 @@ BOLD='\033[1m'
 DIM='\033[2m'
 NC='\033[0m' # No Color
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT_DIR}"
 
 # Locate Python Virtualenv
-if [ -f "${ROOT_DIR}/server/venv/bin/python3" ]; then
-    PYTHON_BIN="${ROOT_DIR}/server/venv/bin/python3"
+if [ -f "${ROOT_DIR}/src/server/venv/bin/python3" ]; then
+    PYTHON_BIN="${ROOT_DIR}/src/server/venv/bin/python3"
 elif command -v python3 >/dev/null 2>&1; then
     PYTHON_BIN="python3"
 else
@@ -51,15 +51,15 @@ print_banner() {
 show_help() {
     print_banner
     echo -e "${BOLD}COMMANDS & INDIVIDUAL MODULES:${NC}"
-    echo -e "  ${GREEN}./run.sh${NC} or ${GREEN}./run.sh all${NC}     Run full stack: Backend (5000) + Frontend (3000)"
-    echo -e "  ${GREEN}./run.sh server${NC}           Run FastAPI Backend service only (http://127.0.0.1:5000)"
-    echo -e "  ${GREEN}./run.sh client${NC}           Run Next.js Frontend UI only (http://localhost:3000)"
-    echo -e "  ${GREEN}./run.sh test${NC}             Run backend pytest test suite (27 passing tests)"
-    echo -e "  ${GREEN}./run.sh seed${NC}             Seed 53+ sources and verified news into SQLite database"
-    echo -e "  ${GREEN}./run.sh sync${NC}             Trigger live web & RSS news ingestion pipeline"
-    echo -e "  ${GREEN}./run.sh build${NC}            Build Next.js client production bundle with Turbopack"
-    echo -e "  ${GREEN}./run.sh doctor${NC}           Inspect database health, open ports, and dependencies"
-    echo -e "  ${GREEN}./run.sh help${NC}             Show this help screen"
+    echo -e "  ${GREEN}./scripts/run.sh${NC} or ${GREEN}./scripts/run.sh all${NC}     Run full stack: Backend (5000) + Frontend (3000)"
+    echo -e "  ${GREEN}./scripts/run.sh server${NC}           Run FastAPI Backend service only (http://127.0.0.1:5000)"
+    echo -e "  ${GREEN}./scripts/run.sh client${NC}           Run Next.js Frontend UI only (http://localhost:3000)"
+    echo -e "  ${GREEN}./scripts/run.sh test${NC}             Run backend pytest test suite (27 passing tests)"
+    echo -e "  ${GREEN}./scripts/run.sh seed${NC}             Seed 53+ sources and verified news into SQLite database"
+    echo -e "  ${GREEN}./scripts/run.sh sync${NC}             Trigger live web & RSS news ingestion pipeline"
+    echo -e "  ${GREEN}./scripts/run.sh build${NC}            Build Next.js client production bundle with Turbopack"
+    echo -e "  ${GREEN}./scripts/run.sh doctor${NC}           Inspect database health, open ports, and dependencies"
+    echo -e "  ${GREEN}./scripts/run.sh help${NC}             Show this help screen"
     echo ""
 }
 
@@ -105,7 +105,7 @@ run_doctor() {
         ART_COUNT=$("${PYTHON_BIN}" -c "import sqlite3; c = sqlite3.connect('platform.db'); print(c.execute('SELECT COUNT(*) FROM articles').fetchone()[0])" 2>/dev/null || echo "0")
         echo -e "${GREEN}✔ platform.db (${DB_SIZE}) • ${SRC_COUNT} Sources • ${ART_COUNT} Articles${NC}"
     else
-        echo -e "${YELLOW}▲ platform.db not created yet. Run './run.sh seed' to initialize.${NC}"
+        echo -e "${YELLOW}▲ platform.db not created yet. Run './scripts/run.sh seed' to initialize.${NC}"
     fi
 
     # 4. Port checks
@@ -137,7 +137,7 @@ run_server() {
     echo -e "  Docs: ${BOLD}http://127.0.0.1:5000/docs${NC}"
     echo ""
     cd "${ROOT_DIR}"
-    export PYTHONPATH=server
+    export PYTHONPATH=src/server
     exec "${PYTHON_BIN}" -m uvicorn app.main:app --host 127.0.0.1 --port 5000 --reload
 }
 
@@ -146,7 +146,7 @@ run_client() {
     echo -e "${CYAN}💻 Starting Next.js Frontend Application...${NC}"
     echo -e "  URL:  ${BOLD}http://localhost:3000${NC}"
     echo ""
-    cd "${ROOT_DIR}/client"
+    cd "${ROOT_DIR}/src/client"
     exec npm run dev
 }
 
@@ -155,8 +155,8 @@ run_test() {
     echo -e "${CYAN}🧪 Executing Backend Pytest Suite...${NC}"
     echo ""
     cd "${ROOT_DIR}"
-    export PYTHONPATH=server
-    exec "${PYTHON_BIN}" -m pytest server/tests -v
+    export PYTHONPATH=src/server
+    exec "${PYTHON_BIN}" -m pytest src/server/tests -v
 }
 
 run_seed() {
@@ -164,9 +164,9 @@ run_seed() {
     echo -e "${CYAN}🌱 Seeding 53+ Verified Sources and Growth News Articles...${NC}"
     echo ""
     cd "${ROOT_DIR}"
-    export PYTHONPATH=server
-    "${PYTHON_BIN}" server/scripts/seed_expanded_sources.py
-    "${PYTHON_BIN}" server/scripts/seed_expanded_news.py
+    export PYTHONPATH=src/server
+    "${PYTHON_BIN}" src/server/scripts/seed_expanded_sources.py
+    "${PYTHON_BIN}" src/server/scripts/seed_expanded_news.py
     echo ""
     echo -e "${GREEN}✔ Database seeding completed successfully!${NC}"
 }
@@ -176,7 +176,7 @@ run_sync() {
     echo -e "${CYAN}⚡ Running Live News Ingestion Pipeline across verified feeds...${NC}"
     echo ""
     cd "${ROOT_DIR}"
-    export PYTHONPATH=server
+    export PYTHONPATH=src/server
     "${PYTHON_BIN}" -c "
 import asyncio
 from app.database.session import async_session_maker
@@ -198,7 +198,7 @@ run_build() {
     print_banner
     echo -e "${CYAN}📦 Building Next.js Client Production Bundle...${NC}"
     echo ""
-    cd "${ROOT_DIR}/client"
+    cd "${ROOT_DIR}/src/client"
     exec npm run build
 }
 
@@ -248,14 +248,14 @@ run_all() {
     # Start Backend
     (
         cd "${ROOT_DIR}"
-        export PYTHONPATH=server
+        export PYTHONPATH=src/server
         "${PYTHON_BIN}" -m uvicorn app.main:app --host 127.0.0.1 --port 5000 --reload 2>&1 | sed -e "s/^/${CYAN}[Backend] ${NC}/"
     ) &
     BACKEND_PID=$!
 
     # Start Frontend
     (
-        cd "${ROOT_DIR}/client"
+        cd "${ROOT_DIR}/src/client"
         npm run dev 2>&1 | sed -e "s/^/${GREEN}[Client]  ${NC}/"
     ) &
     CLIENT_PID=$!
